@@ -1,56 +1,10 @@
-from sqlalchemy import create_engine ,text
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import QueuePool , StaticPool
 from router.todos import get_db , get_current_user
-from database import Base
-from main import app
-from fastapi.testclient import TestClient
 from fastapi import status 
-import pytest
-from models import Todos
+from .utils import *
 
-# SQL_ALCHEMY_DATABASE_URL = 'postgresql://postgres:admin@localhost/TestTodoApplicationDatabase'
 
-# engine = create_engine(url=SQL_ALCHEMY_DATABASE_URL ,poolclass=QueuePool)
-SQL_ALCHEMY_DATABASE_URL = 'sqlite:///./testtodoapp.db'
-engine = create_engine(url=SQL_ALCHEMY_DATABASE_URL,connect_args={'check_same_thread':False} ,poolclass=StaticPool)
-
-TestSessionLocal = sessionmaker(autocommit=False,autoflush=False,bind=engine)
-Base.metadata.create_all(bind=engine)
-
-async def override_get_db():
-    db = TestSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-def override_get_current_user():
-    return {'username':'Hello' , 'id' : 1 , 'role':'admin'}
 app.dependency_overrides[get_db] = override_get_db
 app.dependency_overrides[get_current_user] = override_get_current_user
-
-client = TestClient(app)
-
-@pytest.fixture()
-def test_user():
-
-    todos = Todos(
-        title = 'Creating fake todos',
-        description = 'Making a test todos for testing',
-        priority  = 5,
-        is_completed = True,
-        owner_id = 1
-    
-    )
-    db = TestSessionLocal()
-    db.add(todos)
-    db.commit()
-    yield todos
-
-    with engine.connect() as connection:
-        connection.execute(text('DELETE FROM todos'))
-        connection.commit()
 
 
 def test_all_todo(test_user):
@@ -65,7 +19,7 @@ def test_all_todo(test_user):
                 'owner_id' : 1,
                 'id' : 1}    ]
 
-#odos/{todos_id}
+#Todos/{todos_id}
 def test_one_todo(test_user):
     response = client.get("/todos/1")
     assert response.status_code == status.HTTP_200_OK
@@ -81,3 +35,64 @@ def test_one_todo_not_found(test_user):
     response = client.get("/todos/90")
     assert response.status_code == status.HTTP_404_NOT_FOUND
     assert response.json() == {'detail' : 'Todo Not found'}
+
+def test_create_todo(test_user):
+
+    request_body = {
+        'title' : 'Creating fake todos',
+        'description' : 'Making a test todos for testing',
+        'priority' : 5,
+        'is_completed' : True,
+        'owner_id' : 1
+    }
+
+    response = client.post("/create_todo" , json=request_body)
+    assert response.status_code == status.HTTP_201_CREATED
+
+    db = TestSessionLocal()
+    model = db.query(Todos).filter(Todos.id==2).first()
+    assert model.title== request_body.get('title')
+    assert model.description== request_body.get('description')
+    assert model.priority== request_body.get('priority')
+    assert model.is_completed== request_body.get('is_completed')
+
+
+def test_todo_update(test_user):
+    request_body = {
+            'title' : 'Changing the title',
+            'description' : 'Making a test todos for testing',
+            'priority' : 5,
+            'is_completed' : True,
+            'owner_id' : 1
+    }
+    response = client.put('/todos/1' ,json=request_body)
+    assert response.status_code == 204
+    db = TestSessionLocal()
+    model = db.query(Todos).filter(Todos.id == 1).first()
+    assert model.title == 'Changing the title'
+
+
+def test_todo_update_not_found(test_user):
+    request_body = {
+        'title' : 'Changing test user',
+        'description':'Compleete the testing',
+        'priority' : 5,
+        'is_completed' : True,
+        'owner_id' : 1,
+    }
+
+    response = client.put('todos/999' , json=request_body)
+    assert response.status_code == 404
+
+
+def test_todo_delete(test_user):
+    response = client.delete('todos/1')
+    assert response.status_code == 204
+    db = TestSessionLocal()
+    model = db.query(Todos).filter(Todos.id == 1).first()
+    assert model is None
+
+def test_todo_delete_not_found():
+    response = client.delete('/todos/999')
+    assert response.status_code == 404
+    assert response.json() == {'detail' : 'Id not found'}

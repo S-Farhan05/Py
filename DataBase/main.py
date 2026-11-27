@@ -7,6 +7,7 @@ from router import auth , todos ,admin ,users
 app =FastAPI()
 
 # models.Base.metadata.create_all(bind=Engine)
+# When migrations added we dont need to create tables manually
 
 @app.get('/health')
 async def get_backend_health():
