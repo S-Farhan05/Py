@@ -5,7 +5,8 @@ from database import Base
 from main import app
 from fastapi.testclient import TestClient
 import pytest
-from models import Todos
+from models import Todos,Users
+from router.auth import bcrypt_context
 
 # SQL_ALCHEMY_DATABASE_URL = 'postgresql://postgres:admin@localhost/TestTodoApplicationDatabase'
 
@@ -47,3 +48,25 @@ def test_user():
     with engine.connect() as connection:
         connection.execute(text('DELETE FROM todos'))
         connection.commit()
+
+
+@pytest.fixture()
+def test_users():
+    users = Users(
+        email = 'testuser@gmail.com',
+        username = 'test_user',
+        first_name = 'Test',
+        last_name = 'User',
+        hashed_password = bcrypt_context.hash("testpass"),
+        is_active = True,
+        role = 'admin',
+        phone_number = '02020202020'
+    )
+    db=TestSessionLocal()
+    db.add(users)
+    db.commit()
+    yield db
+    with engine.connect() as connection:
+        connection.execute(text('DELETE FROM users'))
+        connection.commit()
+

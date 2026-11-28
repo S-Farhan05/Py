@@ -10,3 +10,8 @@ pip install alembic
 pip install pytest
 pip install httpx  ->Call https responses 
 pytest --disable-warnings
+
+
+pip install pytest
+pip install httpx  ->Call https responses 
+Again for venv and local versions

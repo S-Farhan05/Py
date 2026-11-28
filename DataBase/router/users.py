@@ -56,7 +56,8 @@ async def get_user(db:db_dependency,user:user_dependency):
         #     for todo in todo_model
         #                  ],}
 
-    return db.query(Users).filter(Users.id == user.get('id')).all()
+    return db.query(Users).filter(Users.id == user.get('id')).first()
+    # From a list to a dict , All = List , needed a dict for testing
         
     # return HTTPException(status_code=401 , detail='User Not authorized')
 
@@ -81,7 +82,7 @@ async def change_password(user:user_dependency,db:db_dependency,user_verificatio
     user_model = db.query(Users).filter(Users.id == user.get('id')).first()
 
     if not bcrypt_context.verify(user_verification.password , user_model.hashed_password):
-       raise HTTPException(status_code=401,detail="User not authenticated")
+       raise HTTPException(status_code=401,detail="Cant change password")
 
     # new_password = bcrypt_context.hash(user_verification.new_password)
     # user_model.hashed_password = new_password
